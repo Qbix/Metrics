@@ -1,0 +1,119 @@
+CREATE TABLE IF NOT EXISTS "{{prefix}}action" (
+  "id" TEXT NOT NULL,
+  "url" TEXT,
+  "canonicalActionId" TEXT NOT NULL,
+  PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}action_canonicalActionId" ON "{{prefix}}action" ("canonicalActionId");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}action_url" ON "{{prefix}}action" ("url");
+
+CREATE TABLE IF NOT EXISTS "{{prefix}}conversion" (
+  "traitId" TEXT NOT NULL,
+  "actionId" TEXT NOT NULL,
+  "visitsTotal" INTEGER NOT NULL,
+  "sinceTracker" REAL NOT NULL,
+  "sinceVisit" REAL NOT NULL,
+  "insertedTime" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedTime" TEXT,
+  PRIMARY KEY ("traitId", "actionId")
+);
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}conversion_bySinceTracker" ON "{{prefix}}conversion" ("traitId", "sinceTracker");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}conversion_bySinceVisit" ON "{{prefix}}conversion" ("traitId", "sinceVisit");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}conversion_byVisitsTotal" ON "{{prefix}}conversion" ("traitId", "visitsTotal");
+
+CREATE TABLE IF NOT EXISTS "{{prefix}}hit" (
+  "visitId" TEXT NOT NULL,
+  "actionId" TEXT NOT NULL,
+  "fromActionId" TEXT,
+  "trackerId" TEXT NOT NULL,
+  "insertedTime" TEXT,
+  "finalState" TEXT,
+  "extra" TEXT
+);
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}hit_byActionVisit" ON "{{prefix}}hit" ("actionId", "visitId");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}hit_fromActionId" ON "{{prefix}}hit" ("fromActionId");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}hit_insertedTime" ON "{{prefix}}hit" ("insertedTime");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}hit_sourceId" ON "{{prefix}}hit" ("trackerId");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}hit_visitId" ON "{{prefix}}hit" ("visitId", "insertedTime");
+
+CREATE TABLE IF NOT EXISTS "{{prefix}}tracker" (
+  "id" TEXT NOT NULL,
+  "publisherId" TEXT NOT NULL,
+  "sentCount" INTEGER NOT NULL,
+  "visitsCount" INTEGER NOT NULL,
+  "insertedTime" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedTime" TEXT,
+  PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}tracker_publisherId" ON "{{prefix}}tracker" ("publisherId");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}tracker_sentCount" ON "{{prefix}}tracker" ("sentCount");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}tracker_visitsCount" ON "{{prefix}}tracker" ("visitsCount");
+
+CREATE TABLE IF NOT EXISTS "{{prefix}}tracker_trait" (
+  "trackerId" TEXT NOT NULL,
+  "traitId" TEXT NOT NULL,
+  "insertedTime" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedTime" TEXT,
+  PRIMARY KEY ("trackerId", "traitId")
+);
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}tracker_trait_byTime" ON "{{prefix}}tracker_trait" ("traitId", "insertedTime");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}tracker_trait_byTraitTracker" ON "{{prefix}}tracker_trait" ("traitId", "trackerId");
+
+CREATE TABLE IF NOT EXISTS "{{prefix}}trait" (
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "content" TEXT NOT NULL,
+  "sentTotal" INTEGER NOT NULL,
+  "visitsTotal" INTEGER NOT NULL,
+  "insertedTime" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedTime" TEXT,
+  PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}trait_byNameContent" ON "{{prefix}}trait" ("name", "content");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}trait_sentTotal" ON "{{prefix}}trait" ("sentTotal");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}trait_visitsTotal" ON "{{prefix}}trait" ("visitsTotal");
+
+CREATE TABLE IF NOT EXISTS "{{prefix}}visit" (
+  "id" TEXT NOT NULL,
+  "trackerId" TEXT NOT NULL,
+  "startTime" TEXT,
+  "lastTime" TEXT,
+  "platform" TEXT NOT NULL,
+  "formFactor" TEXT NOT NULL,
+  "IP" TEXT,
+  "lastActionId" TEXT NOT NULL,
+  "countryCode" TEXT,
+  "postcode" TEXT,
+  "geonameId" INTEGER,
+  PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}visit_byTrackerVisit" ON "{{prefix}}visit" ("trackerId", "id");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}visit_formFactor" ON "{{prefix}}visit" ("formFactor");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}visit_id" ON "{{prefix}}visit" ("id", "lastTime");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}visit_IP" ON "{{prefix}}visit" ("IP");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}visit_lastActionId" ON "{{prefix}}visit" ("lastActionId");
+
+CREATE INDEX IF NOT EXISTS "{{prefix}}visit_platform" ON "{{prefix}}visit" ("platform");
