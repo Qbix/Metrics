@@ -1,0 +1,7 @@
+DROP INDEX "{{prefix}}visit_country";
+ALTER TABLE "{{prefix}}visit" DROP COLUMN "country";
+ALTER TABLE "{{prefix}}visit" DROP COLUMN "region";
+ALTER TABLE "{{prefix}}visit" DROP COLUMN "city";
+ALTER TABLE "{{prefix}}visit" ADD COLUMN "countryCode" TEXT;
+ALTER TABLE "{{prefix}}visit" ADD COLUMN "postcode" TEXT;
+ALTER TABLE "{{prefix}}visit" ADD COLUMN "geonameId" INTEGER;

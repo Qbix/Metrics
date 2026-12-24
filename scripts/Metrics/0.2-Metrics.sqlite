@@ -1,0 +1,68 @@
+CREATE TABLE "{{prefix}}source" (
+  "sourceId" TEXT NOT NULL,
+  "publisherId" TEXT NOT NULL,
+  "platform" TEXT NOT NULL,
+  "appId" TEXT NOT NULL,
+  "version" TEXT NOT NULL,
+  "actionId" TEXT NOT NULL,
+  "utm_source" TEXT,
+  "utm_medium" TEXT,
+  "utm_campaign" TEXT,
+  "utm_content" TEXT,
+  "utm_term" TEXT,
+  "invitedCount" INTEGER NOT NULL,
+  "arrivedCount" INTEGER NOT NULL,
+  "joinedCount" INTEGER NOT NULL,
+  "arrivedRatio" REAL NOT NULL,
+  "joinedRatio" REAL NOT NULL,
+  "insertedTime" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedTime" TEXT,
+  PRIMARY KEY ("sourceId")
+);
+CREATE INDEX "{{prefix}}source_publisherId" ON "{{prefix}}source" ("publisherId");
+CREATE INDEX "{{prefix}}source_platform" ON "{{prefix}}source" ("platform", "appId", "version");
+CREATE INDEX "{{prefix}}source_arrivedRatio" ON "{{prefix}}source" ("arrivedRatio");
+CREATE INDEX "{{prefix}}source_joinedRatio" ON "{{prefix}}source" ("joinedRatio");
+CREATE INDEX "{{prefix}}source_utm_source" ON "{{prefix}}source" ("utm_source");
+CREATE INDEX "{{prefix}}source_utm_medium" ON "{{prefix}}source" ("utm_medium");
+CREATE INDEX "{{prefix}}source_utm_campaign" ON "{{prefix}}source" ("utm_campaign");
+CREATE INDEX "{{prefix}}source_utm_content" ON "{{prefix}}source" ("utm_content");
+CREATE INDEX "{{prefix}}source_utm_term" ON "{{prefix}}source" ("utm_term");
+
+CREATE TABLE "{{prefix}}visit" (
+  "id" TEXT NOT NULL,
+  "sourceId" TEXT NOT NULL,
+  "startTime" TEXT,
+  "endTime" TEXT,
+  "platform" TEXT NOT NULL,
+  "formFactor" TEXT NOT NULL,
+  "IP" TEXT,
+  "country" TEXT,
+  "region" TEXT,
+  "city" TEXT,
+  PRIMARY KEY ("id")
+);
+CREATE INDEX "{{prefix}}visit_sourceId" ON "{{prefix}}visit" ("sourceId");
+CREATE INDEX "{{prefix}}visit_platform" ON "{{prefix}}visit" ("platform");
+CREATE INDEX "{{prefix}}visit_formFactor" ON "{{prefix}}visit" ("formFactor");
+CREATE INDEX "{{prefix}}visit_IP" ON "{{prefix}}visit" ("IP");
+
+CREATE TABLE "{{prefix}}action" (
+  "id" TEXT NOT NULL,
+  "url" TEXT,
+  "canonicalActionId" TEXT,
+  PRIMARY KEY ("id")
+);
+
+CREATE TABLE "{{prefix}}hit" (
+  "visitId" TEXT NOT NULL,
+  "actionId" TEXT NOT NULL,
+  "fromActionId" TEXT,
+  "sourceId" TEXT,
+  "insertedTime" TEXT
+);
+CREATE INDEX "{{prefix}}hit_visitId" ON "{{prefix}}hit" ("visitId", "insertedTime");
+CREATE INDEX "{{prefix}}hit_actionId" ON "{{prefix}}hit" ("actionId");
+CREATE INDEX "{{prefix}}hit_fromActionId" ON "{{prefix}}hit" ("fromActionId");
+CREATE INDEX "{{prefix}}hit_sourceId" ON "{{prefix}}hit" ("sourceId");
+CREATE INDEX "{{prefix}}hit_insertedTime" ON "{{prefix}}hit" ("insertedTime");

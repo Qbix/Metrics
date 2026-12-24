@@ -1,0 +1,7 @@
+CREATE INDEX "{{prefix}}action_url" ON "{{prefix}}action" ("url");
+CREATE INDEX "{{prefix}}action_canonicalActionId" ON "{{prefix}}action" ("canonicalActionId");
+
+ALTER TABLE "{{prefix}}visit" RENAME COLUMN "endTime" TO "lastTime";
+ALTER TABLE "{{prefix}}visit" ADD COLUMN "lastActionId" TEXT;
+CREATE INDEX "{{prefix}}visit_country" ON "{{prefix}}visit" ("country", "region", "city");
+CREATE INDEX "{{prefix}}visit_lastActionId" ON "{{prefix}}visit" ("lastActionId");

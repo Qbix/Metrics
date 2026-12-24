@@ -1,0 +1,105 @@
+DROP TABLE "{{prefix}}source";
+
+CREATE TABLE "{{prefix}}tracker" (
+  "id" TEXT NOT NULL,
+  "publisherId" TEXT NOT NULL,
+  "sentCount" INTEGER NOT NULL,
+  "visitsCount" INTEGER NOT NULL,
+  "insertedTime" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedTime" TEXT,
+  PRIMARY KEY ("id")
+);
+CREATE INDEX "{{prefix}}tracker_publisherId" ON "{{prefix}}tracker" ("publisherId");
+CREATE INDEX "{{prefix}}tracker_sentCount" ON "{{prefix}}tracker" ("sentCount");
+CREATE INDEX "{{prefix}}tracker_visitsCount" ON "{{prefix}}tracker" ("visitsCount");
+
+CREATE TABLE "{{prefix}}trait" (
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "content" TEXT NOT NULL,
+  "sentTotal" INTEGER NOT NULL,
+  "visitsTotal" INTEGER NOT NULL,
+  "insertedTime" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedTime" TEXT,
+  PRIMARY KEY ("id")
+);
+CREATE INDEX "{{prefix}}trait_byNameContent" ON "{{prefix}}trait" ("name", "content");
+CREATE INDEX "{{prefix}}trait_sentTotal" ON "{{prefix}}trait" ("sentTotal");
+CREATE INDEX "{{prefix}}trait_visitsTotal" ON "{{prefix}}trait" ("visitsTotal");
+
+CREATE TABLE "{{prefix}}tracker_trait" (
+  "trackerId" TEXT NOT NULL,
+  "traitId" TEXT NOT NULL,
+  "insertedTime" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedTime" TEXT,
+  PRIMARY KEY ("trackerId", "traitId")
+);
+CREATE INDEX "{{prefix}}tracker_trait_byTime" ON "{{prefix}}tracker_trait" ("traitId", "insertedTime");
+CREATE INDEX "{{prefix}}tracker_trait_byTraitTracker" ON "{{prefix}}tracker_trait" ("traitId", "trackerId");
+
+CREATE TABLE "{{prefix}}conversion" (
+  "traitId" TEXT NOT NULL,
+  "actionId" TEXT NOT NULL,
+  "visitsTotal" INTEGER NOT NULL,
+  "sinceTracker" REAL NOT NULL,
+  "sinceVisit" REAL NOT NULL,
+  "insertedTime" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedTime" TEXT,
+  PRIMARY KEY ("traitId", "actionId")
+);
+CREATE INDEX "{{prefix}}conversion_bySinceTracker" ON "{{prefix}}conversion" ("traitId", "sinceTracker");
+CREATE INDEX "{{prefix}}conversion_bySinceVisit" ON "{{prefix}}conversion" ("traitId", "sinceVisit");
+CREATE INDEX "{{prefix}}conversion_byVisitsTotal" ON "{{prefix}}conversion" ("traitId", "visitsTotal");
+
+-- SQLite cannot change a column's constraints, so these three tables are rebuilt
+CREATE TABLE "{{prefix}}action_new" (
+  "id" TEXT NOT NULL,
+  "url" TEXT,
+  "canonicalActionId" TEXT NOT NULL,
+  PRIMARY KEY ("id")
+);
+INSERT INTO "{{prefix}}action_new" SELECT "id", "url", COALESCE("canonicalActionId", '') FROM "{{prefix}}action";
+DROP TABLE "{{prefix}}action";
+ALTER TABLE "{{prefix}}action_new" RENAME TO "{{prefix}}action";
+CREATE INDEX "{{prefix}}action_url" ON "{{prefix}}action" ("url");
+CREATE INDEX "{{prefix}}action_canonicalActionId" ON "{{prefix}}action" ("canonicalActionId");
+
+CREATE TABLE "{{prefix}}hit_new" (
+  "visitId" TEXT NOT NULL,
+  "actionId" TEXT NOT NULL,
+  "fromActionId" TEXT,
+  "trackerId" TEXT NOT NULL,
+  "insertedTime" TEXT
+);
+INSERT INTO "{{prefix}}hit_new" SELECT "visitId", "actionId", "fromActionId", COALESCE("sourceId", ''), "insertedTime" FROM "{{prefix}}hit";
+DROP TABLE "{{prefix}}hit";
+ALTER TABLE "{{prefix}}hit_new" RENAME TO "{{prefix}}hit";
+CREATE INDEX "{{prefix}}hit_visitId" ON "{{prefix}}hit" ("visitId", "insertedTime");
+CREATE INDEX "{{prefix}}hit_fromActionId" ON "{{prefix}}hit" ("fromActionId");
+CREATE INDEX "{{prefix}}hit_sourceId" ON "{{prefix}}hit" ("trackerId");
+CREATE INDEX "{{prefix}}hit_insertedTime" ON "{{prefix}}hit" ("insertedTime");
+CREATE INDEX "{{prefix}}hit_byActionVisit" ON "{{prefix}}hit" ("actionId", "visitId");
+
+CREATE TABLE "{{prefix}}visit_new" (
+  "id" TEXT NOT NULL,
+  "trackerId" TEXT NOT NULL,
+  "startTime" TEXT,
+  "lastTime" TEXT,
+  "platform" TEXT NOT NULL,
+  "formFactor" TEXT NOT NULL,
+  "IP" TEXT,
+  "country" TEXT,
+  "region" TEXT,
+  "city" TEXT,
+  "lastActionId" TEXT NOT NULL,
+  PRIMARY KEY ("id")
+);
+INSERT INTO "{{prefix}}visit_new" SELECT "id", "sourceId", "startTime", "lastTime", "platform", "formFactor", "IP", "country", "region", "city", COALESCE("lastActionId", '') FROM "{{prefix}}visit";
+DROP TABLE "{{prefix}}visit";
+ALTER TABLE "{{prefix}}visit_new" RENAME TO "{{prefix}}visit";
+CREATE INDEX "{{prefix}}visit_platform" ON "{{prefix}}visit" ("platform");
+CREATE INDEX "{{prefix}}visit_formFactor" ON "{{prefix}}visit" ("formFactor");
+CREATE INDEX "{{prefix}}visit_IP" ON "{{prefix}}visit" ("IP");
+CREATE INDEX "{{prefix}}visit_country" ON "{{prefix}}visit" ("country", "region", "city");
+CREATE INDEX "{{prefix}}visit_lastActionId" ON "{{prefix}}visit" ("lastActionId");
+CREATE INDEX "{{prefix}}visit_byTrackerVisit" ON "{{prefix}}visit" ("trackerId", "id");
