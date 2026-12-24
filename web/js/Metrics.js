@@ -95,7 +95,7 @@ Metrics._startTime = Date.now();
  * @param {Object} [data] — optional extra data
  */
 Metrics.send = function (label, data) {
-	if (!Metrics._endpoint || Metrics._unloaded) return;
+	if (!Metrics._endpoint) return;
 
 	var payload = {
 		session: Metrics.getSessionId(),
@@ -265,6 +265,60 @@ function _sendUnload() {
 	Metrics._unloaded = true; // set AFTER send, not before
 }
 
+// ── Outbound link + window.open tracking ──
+
+Metrics._linksBound = false;
+
+function _bindLinks() {
+	if (Metrics._linksBound) return;
+	Metrics._linksBound = true;
+
+	// Intercept clicks on <a> elements that navigate away
+	document.addEventListener('click', function (e) {
+		var a = e.target.closest ? e.target.closest('a[href]') : null;
+		if (!a) return;
+		var href = a.getAttribute('href') || '';
+		if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
+
+		try {
+			var url = new URL(href, location.href);
+			var isExternal = url.origin !== location.origin;
+			var label = isExternal ? 'outbound' : 'navigate';
+
+			if (isExternal || a.target === '_blank') {
+				Metrics.send(label, {
+					href: url.href,
+					text: (a.textContent || '').trim().slice(0, 100)
+				});
+			} else {
+				Metrics.send(label, {
+					href: url.pathname + url.search + url.hash,
+					text: (a.textContent || '').trim().slice(0, 100)
+				});
+			}
+		} catch (ex) {
+			Metrics.send('click', { href: href });
+		}
+	}, true); // capture phase — fires before preventDefault
+
+	// Intercept window.open
+	var _origOpen = window.open;
+	window.open = function () {
+		var url = arguments[0];
+		if (url) {
+			try {
+				var parsed = new URL(url, location.href);
+				Metrics.send('window.open', {
+					href: parsed.href
+				});
+			} catch (ex) {
+				Metrics.send('window.open', { href: String(url) });
+			}
+		}
+		return _origOpen.apply(this, arguments);
+	};
+}
+
 /**
  * Initialize standalone page tracking (no Q framework needed)
  * @param {Object} options
@@ -274,6 +328,7 @@ function _sendUnload() {
  * @param {String} [options.sessionId] — override session ID
  * @param {Object} [options.extra] — extra data with every event
  * @param {Boolean} [options.trackUnload=true] — send unload beacon
+ * @param {Boolean} [options.skipLinkTracking] — skip outbound link + window.open tracking
  */
 Metrics.init = function (options) {
 	options = options || {};
@@ -287,6 +342,9 @@ Metrics.init = function (options) {
 	if (options.trackUnload !== false) {
 		_bindUnload();
 	}
+	if (options.skipLinkTracking !== true) {
+		_bindLinks();
+	}
 
 	// Context snapshot — sent once with the "loaded" event
 	var ctx = {
@@ -295,7 +353,9 @@ Metrics.init = function (options) {
 		viewport: window.innerWidth + 'x' + window.innerHeight,
 		dpr: window.devicePixelRatio || 1,
 		lang: navigator.language || '',
-		touch: ('ontouchstart' in window) || (navigator.maxTouchPoints > 0)
+		touch: ('ontouchstart' in window) || (navigator.maxTouchPoints > 0),
+		pwa: window.matchMedia('(display-mode: standalone)').matches
+			|| window.navigator.standalone === true
 	};
 	try { ctx.tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
 	try {
