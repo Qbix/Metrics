@@ -52,30 +52,61 @@ Metrics.getSessionId = function () {
 Metrics.getVisitorId = function () {
 	if (Metrics._vid) return Metrics._vid;
 	var vid = null;
+	// Check cookie first — the server may have set it on a prior
+	// non-HTML request (PDF, download) before Metrics.js ever ran.
 	try {
-		vid = localStorage.getItem(Metrics._visitorKey);
-		if (!vid) {
+		var m = document.cookie.match('(?:^|; )' + Metrics._visitorKey + '=([^;]+)');
+		if (m) vid = decodeURIComponent(m[1]);
+	} catch (e) {}
+	try {
+		var stored = localStorage.getItem(Metrics._visitorKey);
+		if (stored && !vid) {
+			vid = stored;
+		} else if (vid && !stored) {
+			// Server set the cookie; sync to localStorage
+			localStorage.setItem(Metrics._visitorKey, vid);
+		} else if (!vid) {
 			vid = Math.random().toString(36).slice(2) + Date.now().toString(36)
 				+ Math.random().toString(36).slice(2);
 			localStorage.setItem(Metrics._visitorKey, vid);
 		}
+		// Always sync to cookie so non-HTML requests carry the vid
+		Metrics._setCookie(Metrics._visitorKey, vid, 730);
 		Metrics._vid = vid;
 		return vid;
 	} catch (e) {}
 	try {
-		vid = sessionStorage.getItem(Metrics._visitorKey);
+		vid = vid || sessionStorage.getItem(Metrics._visitorKey);
 		if (!vid) {
 			vid = Math.random().toString(36).slice(2) + Date.now().toString(36)
 				+ Math.random().toString(36).slice(2);
 			sessionStorage.setItem(Metrics._visitorKey, vid);
 		}
+		Metrics._setCookie(Metrics._visitorKey, vid, 730);
 		Metrics._vid = vid;
 		return vid;
 	} catch (e) {}
-	vid = Math.random().toString(36).slice(2) + Date.now().toString(36)
-		+ Math.random().toString(36).slice(2);
+	if (!vid) {
+		vid = Math.random().toString(36).slice(2) + Date.now().toString(36)
+			+ Math.random().toString(36).slice(2);
+	}
+	Metrics._setCookie(Metrics._visitorKey, vid, 730);
 	Metrics._vid = vid;
 	return vid;
+};
+
+/**
+ * Set a cookie with the given name, value, and max-age in days.
+ * @method _setCookie
+ * @private
+ */
+Metrics._setCookie = function (name, value, days) {
+	try {
+		var parts = name + '=' + encodeURIComponent(value)
+			+ '; path=/; max-age=' + (days * 86400) + '; samesite=lax';
+		if (location.protocol === 'https:') parts += '; secure';
+		document.cookie = parts;
+	} catch (e) {}
 };
 
 // ── Transport (standalone — overridden by Q integration below) ──
@@ -95,7 +126,7 @@ Metrics._startTime = Date.now();
  * @param {Object} [data] — optional extra data
  */
 Metrics.send = function (label, data) {
-	if (!Metrics._endpoint) return;
+	if (!Metrics._endpoint || Metrics._unloaded) return;
 
 	var payload = {
 		session: Metrics.getSessionId(),
@@ -265,60 +296,6 @@ function _sendUnload() {
 	Metrics._unloaded = true; // set AFTER send, not before
 }
 
-// ── Outbound link + window.open tracking ──
-
-Metrics._linksBound = false;
-
-function _bindLinks() {
-	if (Metrics._linksBound) return;
-	Metrics._linksBound = true;
-
-	// Intercept clicks on <a> elements that navigate away
-	document.addEventListener('click', function (e) {
-		var a = e.target.closest ? e.target.closest('a[href]') : null;
-		if (!a) return;
-		var href = a.getAttribute('href') || '';
-		if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
-
-		try {
-			var url = new URL(href, location.href);
-			var isExternal = url.origin !== location.origin;
-			var label = isExternal ? 'outbound' : 'navigate';
-
-			if (isExternal || a.target === '_blank') {
-				Metrics.send(label, {
-					href: url.href,
-					text: (a.textContent || '').trim().slice(0, 100)
-				});
-			} else {
-				Metrics.send(label, {
-					href: url.pathname + url.search + url.hash,
-					text: (a.textContent || '').trim().slice(0, 100)
-				});
-			}
-		} catch (ex) {
-			Metrics.send('click', { href: href });
-		}
-	}, true); // capture phase — fires before preventDefault
-
-	// Intercept window.open
-	var _origOpen = window.open;
-	window.open = function () {
-		var url = arguments[0];
-		if (url) {
-			try {
-				var parsed = new URL(url, location.href);
-				Metrics.send('window.open', {
-					href: parsed.href
-				});
-			} catch (ex) {
-				Metrics.send('window.open', { href: String(url) });
-			}
-		}
-		return _origOpen.apply(this, arguments);
-	};
-}
-
 /**
  * Initialize standalone page tracking (no Q framework needed)
  * @param {Object} options
@@ -328,7 +305,6 @@ function _bindLinks() {
  * @param {String} [options.sessionId] — override session ID
  * @param {Object} [options.extra] — extra data with every event
  * @param {Boolean} [options.trackUnload=true] — send unload beacon
- * @param {Boolean} [options.skipLinkTracking] — skip outbound link + window.open tracking
  */
 Metrics.init = function (options) {
 	options = options || {};
@@ -342,9 +318,6 @@ Metrics.init = function (options) {
 	if (options.trackUnload !== false) {
 		_bindUnload();
 	}
-	if (options.skipLinkTracking !== true) {
-		_bindLinks();
-	}
 
 	// Context snapshot — sent once with the "loaded" event
 	var ctx = {
@@ -353,9 +326,7 @@ Metrics.init = function (options) {
 		viewport: window.innerWidth + 'x' + window.innerHeight,
 		dpr: window.devicePixelRatio || 1,
 		lang: navigator.language || '',
-		touch: ('ontouchstart' in window) || (navigator.maxTouchPoints > 0),
-		pwa: window.matchMedia('(display-mode: standalone)').matches
-			|| window.navigator.standalone === true
+		touch: ('ontouchstart' in window) || (navigator.maxTouchPoints > 0)
 	};
 	try { ctx.tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
 	try {

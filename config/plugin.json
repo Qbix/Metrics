@@ -21,6 +21,9 @@
 		"handlersAfterEvent": {
 			"Q/metrics": [
 				"Metrics/after/Q_metrics"
+			],
+			"Metrics/webhook": [
+				"Metrics/after/Metrics_webhook"
 			]
 		},
 		"routes@end": {},
