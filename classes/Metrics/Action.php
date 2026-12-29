@@ -43,8 +43,13 @@ class Metrics_Action extends Base_Metrics_Action
 		if (!$action->retrieve()) {
 			$action->url = $url;
 			$parts = explode('?', $url);
-			$uri = Q_Uri::from($parts[0]);
-			$action->canonicalActionId = self::idFromUri($uri);
+			try {
+				$uri = Q_Uri::from($parts[0]);
+				$action->canonicalActionId = self::idFromUri($uri);
+			} catch (Q_Exception_BadUrl $e) {
+				// A page on another site, which has no URI here
+				$action->canonicalActionId = $id;
+			}
 			$action->save(true);
 		}
 		return $action;
